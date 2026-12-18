@@ -15,6 +15,10 @@ Aplikasinya statis (HTML, CSS, ES modules, tanpa build). Untuk memasangnya di we
 (kecuali `node_modules/`) ke hosting statis apa pun: GitHub Pages, Cloudflare Pages, Netlify.
 Harus lewat `http(s)`; membuka `index.html` langsung dari `file://` tidak jalan karena memakai ES module dan worker.
 
+## Bahasa
+
+Indonesia dan Inggris (tombol ID/EN di pojok kanan atas, atau `?lang=en`). Teks ada di `js/i18n.js`; menambah bahasa berarti menambah satu objek di sana. Pilihan bahasa diingat di `localStorage`.
+
 ## Cara kerja
 
 1. **Rapikan struktur.** Aliran yang belum dikompres di-deflate, objek dipadatkan. Gambar tidak disentuh.

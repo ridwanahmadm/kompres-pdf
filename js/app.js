@@ -1,4 +1,5 @@
 import { compress, inspect, Cancelled, LockedPdf } from './compress.js';
+import { t, lang, locale, setLang, onLangChange, applyStatic } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -22,7 +23,7 @@ const state = { files: [], running: false, abort: null, nextId: 1 };
 // Format angka (id-ID). Ukuran dibulatkan ke bawah supaya tidak pernah tampak
 // melewati batas padahal sebenarnya tidak.
 // ---------------------------------------------------------------------------
-const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+let nf = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
 function fmt(bytes) {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${nf.format(Math.floor(bytes / 1000))} KB`;
@@ -38,8 +39,8 @@ function parseLimit() {
   const n = parseFloat(raw);
   if (!isFinite(n) || n <= 0) return { ok: false };
   const bytes = Math.floor(n * UNIT[els.unit.value]);
-  if (bytes < 5000) return { ok: false, why: 'Terlalu kecil. Minimal 5 KB.' };
-  if (bytes > 2_000_000_000) return { ok: false, why: 'Terlalu besar untuk dipakai di sini.' };
+  if (bytes < 5000) return { ok: false, why: 'limitTooSmall' };
+  if (bytes > 2_000_000_000) return { ok: false, why: 'limitTooBig' };
   return { ok: true, bytes };
 }
 
@@ -52,7 +53,7 @@ function loadInitialLimit() {
   const q = new URLSearchParams(location.search).get('batas');
   const saved = q || localStorage.getItem('kompres-pdf:batas');
   const m = saved && /^(\d+(?:[.,]\d+)?)\s*(KB|MB)$/i.exec(saved.trim());
-  if (m) { els.value.value = m[1].replace('.', ','); els.unit.value = m[2].toUpperCase(); }
+  if (m) { els.value.value = lang() === 'id' ? m[1].replace('.', ',') : m[1].replace(',', '.'); els.unit.value = m[2].toUpperCase(); }
 }
 
 function saveLimit() {
@@ -80,10 +81,10 @@ function onLimitChange() {
   const p = parseLimit();
   els.value.setAttribute('aria-invalid', p.ok ? 'false' : 'true');
   if (p.ok) {
-    els.hint.textContent = `${fmt(p.bytes)} = ${nf.format(p.bytes)} byte. Hasil tidak akan melebihi angka ini.`;
+    els.hint.textContent = t('limitHint', { size: fmt(p.bytes), bytes: nf.format(p.bytes) });
     els.hint.dataset.bad = 'false';
   } else {
-    els.hint.textContent = p.why || 'Isi dengan angka lebih dari 0, misalnya 1 atau 0,5.';
+    els.hint.textContent = t(p.why || 'limitBad');
     els.hint.dataset.bad = 'true';
   }
   for (const b of els.presets.children) {
@@ -108,8 +109,8 @@ function makeItem(f) {
         <div class="file-meta"></div>
       </div>
       <div class="file-actions">
-        <a class="btn btn-primary" data-role="download" hidden>Unduh hasil</a>
-        <button class="btn btn-quiet" type="button" data-role="remove">Hapus</button>
+        <a class="btn btn-primary" data-role="download" hidden></a>
+        <button class="btn btn-quiet" type="button" data-role="remove"></button>
       </div>
     </div>
     <div class="gauge">
@@ -119,9 +120,9 @@ function makeItem(f) {
         <div class="rail-limit"></div>
       </div>
       <dl class="figures">
-        <div><dt>Asli</dt><dd data-role="orig">-</dd></div>
-        <div><dt>Batas</dt><dd data-role="limit">-</dd></div>
-        <div><dt>Hasil</dt><dd data-role="result">-</dd></div>
+        <div><dt data-k="figOrig"></dt><dd data-role="orig">-</dd></div>
+        <div><dt data-k="figLimit"></dt><dd data-role="limit">-</dd></div>
+        <div><dt data-k="figResult"></dt><dd data-role="result">-</dd></div>
       </dl>
     </div>
     <div class="note" aria-live="polite"></div>`;
@@ -133,12 +134,12 @@ function makeItem(f) {
     note: $('.note', li), download: q('download'), remove: q('remove'),
   };
   f.el.name.textContent = f.name;
-  f.el.remove.setAttribute('aria-label', `Hapus ${f.name}`);
   f.el.remove.addEventListener('click', () => removeFile(f));
   els.list.append(li);
 }
 
-function setNote(f, html) { f.el.note.innerHTML = html; }
+// Catatan disimpan sebagai fungsi, supaya bisa ditulis ulang saat bahasa diganti.
+function setNote(f, build) { f.noteFn = build; f.el.note.innerHTML = build ? build() : ''; }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function paintGauge(f) {
@@ -163,15 +164,18 @@ function paintState(f) {
   if (f.url && (f.status === 'done' || f.status === 'unreachable')) {
     dl.hidden = false;
     dl.href = f.url;
-    dl.download = f.outName;
-    dl.textContent = f.status === 'done' ? 'Unduh hasil' : 'Unduh hasil terkecil';
+    dl.textContent = t(f.status === 'done' ? 'download' : 'downloadSmallest');
+    dl.download = f.outBase + t('outSuffix') + '.pdf';
     dl.className = f.status === 'done' ? 'btn btn-primary' : 'btn';
   }
   el.remove.disabled = f.status === 'working';
+  el.remove.textContent = t('remove');
+  el.remove.setAttribute('aria-label', t('removeNamed', { name: f.name }));
+  for (const dt of el.root.querySelectorAll('[data-k]')) dt.textContent = t(dt.dataset.k);
   const bits = [];
-  if (f.pages) bits.push(`${f.pages} halaman`);
-  if (f.pages) bits.push(f.images ? `${f.images} gambar bisa dikecilkan` : 'tanpa gambar yang bisa dikecilkan');
-  el.meta.textContent = f.status === 'reading' ? 'Membaca berkas...' : bits.join(', ');
+  if (f.pages) bits.push(t('pages', { n: f.pages }));
+  if (f.pages) bits.push(f.images ? t('images', { n: f.images }) : t('noImages'));
+  el.meta.textContent = f.status === 'reading' ? t('reading') : bits.join(', ');
   paintGauge(f);
 }
 
@@ -189,10 +193,10 @@ function removeFile(f) {
 function refreshDrop() {
   const has = state.files.length > 0;
   els.drop.dataset.compact = has ? 'true' : 'false';
-  $('.drop-title', els.drop).textContent = has ? 'Tambah PDF lain' : 'Seret PDF ke sini';
-  els.pick.textContent = has ? 'Pilih PDF' : 'Pilih PDF';
+  $('.drop-title', els.drop).textContent = t(has ? 'dropMore' : 'dropEmpty');
 }
 
+let addMsgFn = null;
 async function addFiles(fileList) {
   els.addMsg.textContent = '';
   const rejected = [];
@@ -201,7 +205,7 @@ async function addFiles(fileList) {
     if (!isPdf) { rejected.push(file.name); continue; }
     const f = {
       id: state.nextId++, file, name: file.name, size: file.size,
-      outName: file.name.replace(/\.pdf$/i, '') + '-kompres.pdf',
+      outBase: file.name.replace(/\.pdf$/i, ''),
       status: 'reading', bytes: null, result: null, url: null, shown: null,
     };
     state.files.push(f);
@@ -211,11 +215,10 @@ async function addFiles(fileList) {
     refreshRun();
     readFile(f);
   }
-  if (rejected.length) {
-    els.addMsg.textContent = rejected.length === 1
-      ? `"${rejected[0]}" bukan PDF, jadi dilewati.`
-      : `${rejected.length} berkas bukan PDF dan dilewati.`;
-  }
+  addMsgFn = rejected.length
+    ? () => (rejected.length === 1 ? t('notPdfOne', { name: rejected[0] }) : t('notPdfMany', { n: rejected.length }))
+    : null;
+  els.addMsg.textContent = addMsgFn ? addMsgFn() : '';
 }
 
 async function readFile(f) {
@@ -224,7 +227,7 @@ async function readFile(f) {
     const info = await inspect(f.bytes);
     f.pages = info.pages; f.images = info.images;
     f.status = 'ready';
-    setNote(f, '');
+    setNote(f, null);
   } catch (e) {
     fail(f, e);
   }
@@ -234,12 +237,12 @@ async function readFile(f) {
 function fail(f, e) {
   f.status = 'error';
   if (e instanceof LockedPdf) {
-    setNote(f, '<p><strong>PDF ini dikunci dengan kata sandi.</strong> Buka kuncinya dulu, lalu coba lagi.</p>');
+    setNote(f, () => `<p>${t('locked')}</p>`);
   } else if (e?.name === 'BadPdf') {
-    setNote(f, '<p><strong>Berkas ini tidak bisa dibaca.</strong> Mungkin rusak. Coba simpan ulang dari aplikasi asalnya, atau pakai berkas lain.</p>');
+    setNote(f, () => `<p>${t('bad')}</p>`);
   } else {
     console.error(e);
-    setNote(f, `<p><strong>Ada masalah saat memproses berkas ini.</strong> ${esc(e?.message || 'Coba muat ulang halaman.')}</p>`);
+    setNote(f, () => `<p>${t('errorGeneric', { msg: e?.message ? esc(e.message) : t('errorFallback') })}</p>`);
   }
 }
 
@@ -255,83 +258,70 @@ function needsRun(f, t) {
 }
 
 function refreshRun() {
-  const t = target();
+  const lim = target();
   const reading = state.files.some((f) => f.status === 'reading');
-  const todo = t ? state.files.filter((f) => needsRun(f, t)) : [];
+  const todo = lim ? state.files.filter((f) => needsRun(f, lim)) : [];
   if (state.running) {
     els.run.disabled = false;
-    els.run.textContent = 'Batalkan';
+    els.run.textContent = t('cancel');
     els.run.className = 'btn btn-block';
-    els.runHint.textContent = 'Berkas diproses satu per satu di perangkatmu.';
+    els.runHint.textContent = t('hintWorking');
     return;
   }
   els.run.className = 'btn btn-primary btn-block';
-  els.run.textContent = todo.length > 1 ? `Kompres ${todo.length} PDF` : 'Kompres PDF';
-  els.run.disabled = !(t && todo.length && !reading);
+  els.run.textContent = todo.length > 1 ? t('runMany', { n: todo.length }) : t('runOne');
+  els.run.disabled = !(lim && todo.length && !reading);
   let msg;
-  if (!state.files.length) msg = 'Pilih berkas dulu.';
-  else if (!t) msg = 'Isi batas ukuran dengan angka yang benar.';
-  else if (reading) msg = 'Membaca berkas...';
+  if (!state.files.length) msg = t('hintNoFiles');
+  else if (!lim) msg = t('hintBadLimit');
+  else if (reading) msg = t('hintReading');
   else if (!todo.length) {
     const changed = state.files.some((f) => ['done', 'already', 'unreachable'].includes(f.status));
-    msg = changed ? 'Ubah batas ukuran untuk mengompres ulang.' : 'Tidak ada berkas yang bisa dikompres.';
-  } else if (state.files.some((f) => f.status !== 'ready' && needsRun(f, t))) {
-    msg = 'Batas atau pilihan berubah. Tekan tombol untuk mengompres ulang.';
-  } else msg = `Hasil tidak akan melebihi ${fmt(t)}. Kalau tidak mungkin, kami bilang terus terang.`;
+    msg = t(changed ? 'hintRedo' : 'hintNothing');
+  } else if (state.files.some((f) => f.status !== 'ready' && needsRun(f, lim))) {
+    msg = t('hintChanged');
+  } else msg = t('hintReady', { limit: fmt(lim) });
   els.runHint.textContent = msg;
 }
 
-const PHASE_TEXT = {
-  smart: {
-    lossless: 'Merapikan struktur berkas tanpa mengubah gambar.',
-    floor: 'Menguji dulu kualitas terendah, untuk memastikan batas ini bisa dicapai.',
-    search: 'Mencari kualitas tertinggi yang masih muat.',
-    refine: 'Menghaluskan supaya hasil mendekati batas.',
-  },
-  raster: {
-    probe: 'Memeriksa apakah mengubah halaman menjadi gambar akan membantu.',
-    floor: 'Memperkecil gambar saja belum cukup. Mencoba mengubah halaman menjadi gambar.',
-    search: 'Mencari kualitas halaman tertinggi yang masih muat.',
-    refine: 'Menghaluskan supaya hasil mendekati batas.',
-  },
-};
 
 async function runAll() {
-  const t = target();
-  if (!t) return;
-  const queue = state.files.filter((f) => needsRun(f, t));
+  const lim = target();
+  if (!lim) return;
+  const queue = state.files.filter((f) => needsRun(f, lim));
   state.running = true;
   state.abort = new AbortController();
   refreshRun();
   for (const f of queue) {
     if (state.abort.signal.aborted) break;
-    await runOne(f, t);
+    await runOne(f, lim);
   }
   state.running = false;
   state.abort = null;
   refreshRun();
 }
 
-async function runOne(f, t) {
+async function runOne(f, lim) {
   const allow = els.allow.checked;
   if (f.url) { URL.revokeObjectURL(f.url); f.url = null; }
   f.result = null; f.shown = 0; f.status = 'working';
   f.el.tries.replaceChildren();
   f.imgLine = '';
-  setNote(f, '<p>Menyiapkan...</p><p aria-hidden="true"></p>');
+  setNote(f, () => `<p>${t('preparing')}</p><p aria-hidden="true"></p>`);
   paintState(f);
   const lines = f.el.note.children;
-  const scaleMax = Math.max(f.size, t);
+  const scaleMax = Math.max(f.size, lim);
 
   try {
     const res = await compress(f.bytes, {
-      target: t, allowRaster: allow, signal: state.abort.signal,
+      target: lim, allowRaster: allow, signal: state.abort.signal,
       onPhase: (label, stage) => {
-        lines[0].textContent = PHASE_TEXT[stage]?.[label] || 'Memproses.';
+        const key = `${stage}.${label}`;
+        lines[0].textContent = t(key) === key ? t('processing') : t(key);
         lines[1].textContent = '';
       },
       onImage: (done, total) => {
-        lines[1].textContent = `${done} dari ${total}`;
+        lines[1].textContent = t('progress', { done, total });
       },
       onTrial: (rec) => {
         f.shown = rec.size;
@@ -341,15 +331,15 @@ async function runOne(f, t) {
         m.style.left = `${(rec.size / scaleMax) * 100}%`;
         f.el.tries.append(m);
         paintGauge(f);
-        lines[1].textContent = `Percobaan terakhir: ${fmt(rec.size)}, ${rec.ok ? 'muat' : 'masih di atas batas'}.`;
+        lines[1].textContent = t('trial', { size: fmt(rec.size), state: t(rec.ok ? 'trialFits' : 'trialOver') });
       },
     });
-    f.runTarget = t; f.runAllow = allow;
-    finish(f, res, t);
+    f.runTarget = lim; f.runAllow = allow;
+    finish(f, res, lim);
   } catch (e) {
     if (e instanceof Cancelled || e?.name === 'Cancelled') {
       f.status = 'ready'; f.shown = null; f.el.tries.replaceChildren();
-      setNote(f, '<p>Dibatalkan.</p>');
+      setNote(f, () => `<p>${t('cancelled')}</p>`);
     } else {
       fail(f, e);
     }
@@ -357,13 +347,13 @@ async function runOne(f, t) {
   paintState(f);
 }
 
-function finish(f, res, t) {
+function finish(f, res, lim) {
   f.shown = null;
   f.el.tries.replaceChildren();
   if (res.status === 'already') {
     f.status = 'already';
     f.result = null;
-    setNote(f, `<p><strong>Tidak perlu dikompres.</strong> Berkas ini sudah ${fmt(f.size)}, di bawah batas ${fmt(t)}.</p>`);
+    setNote(f, () => `<p>${t('already', { size: fmt(f.size), limit: fmt(lim) })}</p>`);
     f.shown = f.size;
     return;
   }
@@ -373,26 +363,30 @@ function finish(f, res, t) {
 
   if (res.status === 'unreachable') {
     f.status = 'unreachable';
-    const hint = res.rasterTried
-      ? `Naikkan batas ke ${fmt(Math.ceil(res.size / 10_000) * 10_000)} atau lebih, atau pecah PDF menjadi beberapa bagian.`
-      : 'Aktifkan "Boleh mengubah halaman menjadi gambar" untuk mencoba lebih jauh, atau naikkan batasnya.';
-    const asImage = res.mode === 'raster' ? ' Hasil itu berupa gambar halaman, jadi teksnya tidak bisa diseleksi.' : '';
-    setNote(f, `<p><strong>Batas ${fmt(t)} tidak bisa dicapai.</strong> Hasil terkecil yang bisa dibuat adalah ${fmt(res.size)}.${asImage}</p><p>${hint}</p>`);
+    setNote(f, () => {
+      const hint = res.rasterTried
+        ? t('unreachableRaise', { size: fmt(Math.ceil(res.size / 10_000) * 10_000) })
+        : t('unreachableAllow');
+      const asImage = res.mode === 'raster' ? t('unreachableImage') : '';
+      return `<p>${t('unreachable', { limit: fmt(lim), size: fmt(res.size) })}${asImage}</p><p>${hint}</p>`;
+    });
     return;
   }
 
   f.status = 'done';
-  let how;
-  if (res.mode === 'raster') {
-    how = `Halaman diubah menjadi gambar ${Math.round(res.params.dpi)} dpi supaya muat. Teks tidak bisa diseleksi lagi, dan tautan serta daftar isi hilang.`;
-  } else if (res.lossless) {
-    how = 'Gambar tidak diubah, hanya struktur berkas yang dirapikan. Teks tetap bisa diseleksi.';
-  } else {
-    const p = res.params;
-    const sc = p.scale >= 0.95 ? '' : `Gambar diperkecil ke ${Math.round(p.scale * 100)}% dari ukuran semula, `;
-    how = `${sc || 'Gambar '}${sc ? 'dengan' : 'dikompres ulang dengan'} kualitas JPEG ${Math.round(p.q * 100)}. Teks tetap bisa diseleksi.`;
-  }
-  setNote(f, `<p><strong>Selesai.</strong> ${fmt(f.size)} menjadi ${fmt(res.size)}${saved ? `, lebih kecil ${saved}%` : ''}.</p><p>${how}</p>`);
+  setNote(f, () => {
+    let how;
+    if (res.mode === 'raster') how = t('howRaster', { dpi: Math.round(res.params.dpi) });
+    else if (res.lossless) how = t('howLossless');
+    else {
+      const p = res.params;
+      how = p.scale >= 0.95
+        ? t('howRecode', { q: Math.round(p.q * 100) })
+        : t('howScaled', { scale: Math.round(p.scale * 100), q: Math.round(p.q * 100) });
+    }
+    const sv = saved ? t('doneSaved', { n: saved }) : '';
+    return `<p>${t('done', { from: fmt(f.size), to: fmt(res.size), saved: sv })}</p><p>${how}</p>`;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -404,7 +398,7 @@ function checkSupport() {
   if (typeof createImageBitmap !== 'function') missing.push('pemecah gambar');
   if (missing.length) {
     els.unsupported.hidden = false;
-    els.unsupported.innerHTML = '<p><strong>Browser ini belum didukung.</strong> Pakai Chrome, Edge, Safari, atau Firefox versi terbaru.</p>';
+    els.unsupported.innerHTML = `<p>${t('unsupported')}</p>`;
     els.run.disabled = true;
     els.pick.disabled = true;
     return false;
@@ -412,7 +406,43 @@ function checkSupport() {
   return true;
 }
 
+function onLanguage() {
+  nf = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
+  onLimitChange();
+  refreshDrop();
+  for (const f of state.files) {
+    paintState(f);
+    if (f.status !== 'working' && f.noteFn) f.el.note.innerHTML = f.noteFn();
+  }
+  if (!els.unsupported.hidden) els.unsupported.innerHTML = `<p>${t('unsupported')}</p>`;
+  $('#copy-status').textContent = '';
+  els.addMsg.textContent = addMsgFn ? addMsgFn() : '';
+}
+
+function setupCopy() {
+  const btn = $('#copy-account'), status = $('#copy-status');
+  btn.addEventListener('click', async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(btn.dataset.number); ok = true; } catch { /* coba cara lama */ }
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = btn.dataset.number; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove(); btn.focus();
+    }
+    status.textContent = t(ok ? 'copied' : 'copyFail');
+    clearTimeout(setupCopy.timer);
+    setupCopy.timer = setTimeout(() => { status.textContent = ''; }, 4000);
+  });
+}
+
 function init() {
+  applyStatic();
+  for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => setLang(b.dataset.lang));
+  onLangChange(onLanguage);
+  setupCopy();
   buildPresets();
   loadInitialLimit();
   els.value.addEventListener('input', onLimitChange);

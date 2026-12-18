@@ -11,7 +11,7 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#utama">Lewati ke isi</a>
+  <a class="skip" href="#utama" data-i18n="skip">Lewati ke isi</a>
 
   <header class="bar">
     <div class="container bar-in">
@@ -24,26 +24,32 @@
         </svg>
         Kompres PDF
       </a>
-      <p class="bar-note">Berkas tidak diunggah dan tidak disimpan.</p>
+      <div class="bar-end">
+        <p class="bar-note" data-i18n="barNote">Berkas tidak diunggah dan tidak disimpan.</p>
+        <div class="lang" role="group" aria-label="Bahasa / Language">
+          <button type="button" data-lang="id" aria-pressed="true" lang="id" title="Bahasa Indonesia">ID</button>
+          <button type="button" data-lang="en" aria-pressed="false" lang="en" title="English">EN</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main id="utama" class="container">
-    <h1>Kompres PDF sampai muat di batas ukuranmu</h1>
-    <p class="lead">Isi ukuran maksimal, lalu pilih berkas. Kami mencari kualitas tertinggi yang hasilnya tetap di bawah batas itu.</p>
+    <h1 data-i18n="h1">Kompres PDF sampai muat di batas ukuranmu</h1>
+    <p class="lead" data-i18n="lead">Isi ukuran maksimal, lalu pilih berkas. Kami mencari kualitas tertinggi yang hasilnya tetap di bawah batas itu.</p>
 
     <div id="unsupported" class="note" role="alert" hidden></div>
 
     <div class="work">
       <div class="side">
       <section class="panel setup" aria-labelledby="h-batas">
-        <h2 id="h-batas">Batas ukuran</h2>
+        <h2 id="h-batas" data-i18n="hLimit">Batas ukuran</h2>
 
         <div>
-          <label class="field-label" for="limit-value">Ukuran maksimal hasil</label>
+          <label class="field-label" for="limit-value" data-i18n="limitLabel">Ukuran maksimal hasil</label>
           <div class="limit">
             <input id="limit-value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="1" aria-describedby="limit-hint">
-            <select id="limit-unit" aria-label="Satuan ukuran">
+            <select id="limit-unit" aria-label="Satuan ukuran" data-i18n-label="unitLabel">
               <option value="KB">KB</option>
               <option value="MB" selected>MB</option>
             </select>
@@ -51,15 +57,14 @@
           <p class="field-hint" id="limit-hint">1 MB = 1.000.000 byte. Hasil tidak akan melebihi angka ini.</p>
         </div>
 
-        <div class="presets" id="presets" role="group" aria-label="Pilihan cepat"></div>
+        <div class="presets" id="presets" role="group" aria-label="Pilihan cepat" data-i18n-label="presetsLabel"></div>
 
         <label class="check">
           <input type="checkbox" id="allow-raster" checked>
-          <span>Boleh mengubah halaman menjadi gambar bila perlu
-            <small>Dipakai hanya jika memperkecil gambar saja belum cukup. Teks di hasilnya tidak bisa diseleksi lagi.</small>
+          <span><span data-i18n="allowTitle">Boleh mengubah halaman menjadi gambar bila perlu</span>
+            <small data-i18n="allowHelp">Dipakai hanya jika memperkecil gambar saja belum cukup. Teks di hasilnya tidak bisa diseleksi lagi.</small>
           </span>
         </label>
-
       </section>
 
       <div class="runbar">
@@ -69,31 +74,48 @@
       </div>
 
       <section aria-labelledby="h-berkas">
-        <div class="files-head"><h2 id="h-berkas">Berkas</h2></div>
+        <div class="files-head"><h2 id="h-berkas" data-i18n="hFiles">Berkas</h2></div>
 
         <div class="drop" id="drop">
           <p class="drop-title">Seret PDF ke sini</p>
-          <p class="drop-sub">atau</p>
-          <button class="btn" id="pick" type="button">Pilih PDF</button>
+          <p class="drop-sub" data-i18n="dropOr">atau</p>
+          <button class="btn" id="pick" type="button" data-i18n="pick">Pilih PDF</button>
           <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
         </div>
         <p class="field-hint" id="add-msg" role="status"></p>
-        <p class="privacy"><strong>PDF-mu tidak dikirim ke server dan tidak disimpan di mana pun.</strong> Berkas hanya dibaca di memori browser pada perangkatmu selama halaman ini terbuka. Begitu tab ditutup atau dimuat ulang, semuanya hilang. Satu-satunya yang diingat browser adalah pilihan batas ukuran terakhirmu.</p>
+        <p class="privacy" data-i18n-html="privacy"><strong>PDF-mu tidak dikirim ke server dan tidak disimpan di mana pun.</strong> Berkas hanya dibaca di memori browser pada perangkatmu selama halaman ini terbuka. Begitu tab ditutup atau dimuat ulang, semuanya hilang. Satu-satunya yang diingat browser adalah pilihan batas ukuran terakhirmu.</p>
 
-        <ul class="files" id="list" aria-label="Daftar berkas"></ul>
+        <ul class="files" id="list" aria-label="Daftar berkas" data-i18n-label="listLabel"></ul>
+
+        <aside class="infaq" aria-labelledby="h-infaq">
+          <h2 id="h-infaq" data-i18n="infaqTitle">Infaq untuk aplikasi ini</h2>
+          <p class="infaq-text" data-i18n="infaqText">Kompres PDF gratis dan tanpa iklan. Kalau aplikasi ini membantumu, kamu bisa berinfaq. Tidak wajib, dan tidak ada hubungannya dengan berkasmu.</p>
+          <div class="infaq-account">
+            <div>
+              <p data-i18n="infaqBank">Infaq BSI (451)</p>
+              <p class="infaq-number">710-3823-166</p>
+              <p data-i18n="infaqName">a.n Ridwan Ahmad Maarif</p>
+            </div>
+            <button class="btn btn-quiet" id="copy-account" type="button" data-number="7103823166" data-i18n="copy">Salin nomor</button>
+          </div>
+          <p class="infaq-status" id="copy-status" role="status"></p>
+        </aside>
 
         <details class="how">
-          <summary>Bagaimana cara kerjanya?</summary>
-          <p>Pertama kami coba merapikan struktur berkas tanpa menyentuh gambar. Kalau belum cukup, gambar di dalam PDF ditulis ulang sebagai JPEG. Kami mencoba beberapa tingkat kualitas dan memilih yang tertinggi dengan hasil di bawah batasmu. Teks, huruf, dan garis tidak berubah.</p>
-          <p>Jika batas masih belum tercapai dan kamu mengizinkan, halaman diubah menjadi gambar. Cara ini paling ampuh, tetapi teks tidak bisa diseleksi lagi.</p>
-          <p>Semua langkah berjalan di browser pada perangkatmu. Berkasmu tidak dikirim ke server mana pun dan tidak disimpan setelah tab ditutup. Hasil kompres pun hanya ada di memori sampai kamu mengunduhnya.</p>
+          <summary data-i18n="howSummary">Bagaimana cara kerjanya?</summary>
+          <p data-i18n="how1">Pertama kami coba merapikan struktur berkas tanpa menyentuh gambar. Kalau belum cukup, gambar di dalam PDF ditulis ulang sebagai JPEG. Kami mencoba beberapa tingkat kualitas dan memilih yang tertinggi dengan hasil di bawah batasmu. Teks, huruf, dan garis tidak berubah.</p>
+          <p data-i18n="how2">Jika batas masih belum tercapai dan kamu mengizinkan, halaman diubah menjadi gambar. Cara ini paling ampuh, tetapi teks tidak bisa diseleksi lagi.</p>
+          <p data-i18n="how3">Semua langkah berjalan di browser pada perangkatmu. Berkasmu tidak dikirim ke server mana pun dan tidak disimpan setelah tab ditutup. Hasil kompres pun hanya ada di memori sampai kamu mengunduhnya.</p>
         </details>
       </section>
     </div>
   </main>
 
   <footer>
-    <div class="container">Ukuran dihitung dalam satuan desimal: 1 KB = 1.000 byte, 1 MB = 1.000.000 byte. Angka ini lebih ketat daripada 1 MiB, jadi aman untuk portal mana pun.</div>
+    <div class="container footer-in">
+      <p data-i18n="footerUnits">Ukuran dihitung dalam satuan desimal: 1 KB = 1.000 byte, 1 MB = 1.000.000 byte. Angka ini lebih ketat daripada 1 MiB, jadi aman untuk portal mana pun.</p>
+      <p data-i18n-html="footerOfficial">Alamat resmi aplikasi ini: <a href="https://ridwanahmadm.github.io/kompres-pdf/">ridwanahmadm.github.io/kompres-pdf</a></p>
+    </div>
   </footer>
 </body>
 </html>
