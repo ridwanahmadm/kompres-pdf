@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kompres PDF sampai ukuran yang kamu tentukan</title>
+  <meta name="description" content="Tentukan ukuran maksimal, misalnya 1 MB. Kompres PDF mencari kualitas tertinggi yang hasilnya masih di bawah batas itu. Diproses di browser, berkas tidak diunggah.">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#utama">Lewati ke isi</a>
+
+  <header class="bar">
+    <div class="container bar-in">
+      <a class="brand" href="./">
+        <svg width="32" height="14" viewBox="0 0 32 14" aria-hidden="true" focusable="false">
+          <path d="M3 7h26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="4" cy="7" r="3" fill="var(--color-paper)" stroke="currentColor" stroke-width="2.4"/>
+          <circle cx="16" cy="7" r="3" fill="var(--color-paper)" stroke="currentColor" stroke-width="2.4"/>
+          <circle cx="28" cy="7" r="3" fill="currentColor"/>
+        </svg>
+        Kompres PDF
+      </a>
+      <p class="bar-note">Berkas tidak diunggah dan tidak disimpan.</p>
+    </div>
+  </header>
+
+  <main id="utama" class="container">
+    <h1>Kompres PDF sampai muat di batas ukuranmu</h1>
+    <p class="lead">Isi ukuran maksimal, lalu pilih berkas. Kami mencari kualitas tertinggi yang hasilnya tetap di bawah batas itu.</p>
+
+    <div id="unsupported" class="note" role="alert" hidden></div>
+
+    <div class="work">
+      <div class="side">
+      <section class="panel setup" aria-labelledby="h-batas">
+        <h2 id="h-batas">Batas ukuran</h2>
+
+        <div>
+          <label class="field-label" for="limit-value">Ukuran maksimal hasil</label>
+          <div class="limit">
+            <input id="limit-value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="1" aria-describedby="limit-hint">
+            <select id="limit-unit" aria-label="Satuan ukuran">
+              <option value="KB">KB</option>
+              <option value="MB" selected>MB</option>
+            </select>
+          </div>
+          <p class="field-hint" id="limit-hint">1 MB = 1.000.000 byte. Hasil tidak akan melebihi angka ini.</p>
+        </div>
+
+        <div class="presets" id="presets" role="group" aria-label="Pilihan cepat"></div>
+
+        <label class="check">
+          <input type="checkbox" id="allow-raster" checked>
+          <span>Boleh mengubah halaman menjadi gambar bila perlu
+            <small>Dipakai hanya jika memperkecil gambar saja belum cukup. Teks di hasilnya tidak bisa diseleksi lagi.</small>
+          </span>
+        </label>
+
+      </section>
+
+      <div class="runbar">
+        <button class="btn btn-primary btn-block" id="run" type="button" disabled>Kompres PDF</button>
+        <p class="run-hint" id="run-hint" aria-live="polite">Pilih berkas dulu.</p>
+      </div>
+      </div>
+
+      <section aria-labelledby="h-berkas">
+        <div class="files-head"><h2 id="h-berkas">Berkas</h2></div>
+
+        <div class="drop" id="drop">
+          <p class="drop-title">Seret PDF ke sini</p>
+          <p class="drop-sub">atau</p>
+          <button class="btn" id="pick" type="button">Pilih PDF</button>
+          <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
+        </div>
+        <p class="field-hint" id="add-msg" role="status"></p>
+        <p class="privacy"><strong>PDF-mu tidak dikirim ke server dan tidak disimpan di mana pun.</strong> Berkas hanya dibaca di memori browser pada perangkatmu selama halaman ini terbuka. Begitu tab ditutup atau dimuat ulang, semuanya hilang. Satu-satunya yang diingat browser adalah pilihan batas ukuran terakhirmu.</p>
+
+        <ul class="files" id="list" aria-label="Daftar berkas"></ul>
+
+        <details class="how">
+          <summary>Bagaimana cara kerjanya?</summary>
+          <p>Pertama kami coba merapikan struktur berkas tanpa menyentuh gambar. Kalau belum cukup, gambar di dalam PDF ditulis ulang sebagai JPEG. Kami mencoba beberapa tingkat kualitas dan memilih yang tertinggi dengan hasil di bawah batasmu. Teks, huruf, dan garis tidak berubah.</p>
+          <p>Jika batas masih belum tercapai dan kamu mengizinkan, halaman diubah menjadi gambar. Cara ini paling ampuh, tetapi teks tidak bisa diseleksi lagi.</p>
+          <p>Semua langkah berjalan di browser pada perangkatmu. Berkasmu tidak dikirim ke server mana pun dan tidak disimpan setelah tab ditutup. Hasil kompres pun hanya ada di memori sampai kamu mengunduhnya.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">Ukuran dihitung dalam satuan desimal: 1 KB = 1.000 byte, 1 MB = 1.000.000 byte. Angka ini lebih ketat daripada 1 MiB, jadi aman untuk portal mana pun.</div>
+  </footer>
+</body>
+</html>
